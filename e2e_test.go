@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 
 	analyzerv1 "github.com/rampart-aspm/sonatype-analyzer/api/analyzer/v1"
 )
@@ -27,11 +28,12 @@ func startAnalyzer(t *testing.T, handler func(n int, coords []string, w http.Res
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := grpc.NewServer()
+	srv := grpc.NewServer(grpc.MaxRecvMsgSize(maxMessageBytes)) // as main builds it
 	analyzerv1.RegisterAnalyzerServiceServer(srv, newServer(idx, config{CacheTTL: time.Hour}))
 	go func() { _ = srv.Serve(lis) }()
 	t.Cleanup(srv.Stop)
-	conn, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithDefaultCallOptions(grpc.MaxCallSendMsgSize(maxMessageBytes), grpc.MaxCallRecvMsgSize(maxMessageBytes)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,5 +97,25 @@ func TestARejectedTokenReachesTheCallerAsUnauthenticated(t *testing.T) {
 	}
 	if h, err := c.HealthCheck(ctx, &analyzerv1.HealthCheckRequest{}); err != nil || h.Status != analyzerv1.HealthCheckResponse_NOT_SERVING {
 		t.Fatalf("after a rejected token the analyzer says it is not serving: %v %v", h, err)
+	}
+}
+
+// A whole SBOM goes in one call. One of 25 000 components is more than 4 MiB, which is what gRPC accepts by default: the analyzer takes it.
+func TestAWholeLargeSBOMGoesInOneCall(t *testing.T) {
+	c, _ := startAnalyzer(t, lodashAnswer)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	var comps []*analyzerv1.Component
+	for i := 0; i < 25000; i++ {
+		name := "package-with-a-rather-long-name-" + strings.Repeat("x", 40) + string(rune('a'+i%26))
+		v := "1." + strings.Repeat("0", i%5) + "." + "3"
+		comps = append(comps, &analyzerv1.Component{Ref: "ref-" + name, Name: name, Version: v, Purl: "pkg:npm/" + name + "@" + v + "?" + strings.Repeat("q", 60)})
+	}
+	req := &analyzerv1.AnalyzeRequest{ScanId: "big", AssetId: "a", Components: comps}
+	if size := proto.Size(req); size < 5<<20 {
+		t.Fatalf("the request is %d bytes; the test means to be over 4 MiB", size)
+	}
+	if _, err := c.Analyze(ctx, req); err != nil {
+		t.Fatalf("a request over gRPC's default limit was refused: %v", err)
 	}
 }

@@ -16,6 +16,10 @@ import (
 	analyzerv1 "github.com/rampart-aspm/sonatype-analyzer/api/analyzer/v1"
 )
 
+// maxMessageBytes is the largest request accepted. Rampart sends a whole SBOM in one call (as Dependency-Track does), and a large one is more than
+// gRPC's 4 MiB default; Rampart's own client allows 64 MiB.
+const maxMessageBytes = 64 << 20
+
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	cfg, err := loadConfig(nil, nil)
@@ -28,7 +32,7 @@ func main() {
 		log.Error("cannot listen", "address", cfg.Listen, "error", err)
 		os.Exit(1)
 	}
-	var opts []grpc.ServerOption
+	opts := []grpc.ServerOption{grpc.MaxRecvMsgSize(maxMessageBytes)}
 	if cfg.TLSCertFile != "" {
 		creds, err := credentials.NewServerTLSFromFile(cfg.TLSCertFile, cfg.TLSKeyFile)
 		if err != nil {
@@ -37,7 +41,8 @@ func main() {
 		}
 		opts = append(opts, grpc.Creds(creds))
 	} else {
-		// Rampart's client dials without TLS today (docs/34 F29): keep this service inside the cluster, behind a NetworkPolicy.
+		// Rampart dials plain gRPC unless the resource says tls.insecure: false. Without a certificate this service is plain: keep it inside
+		// the cluster, behind a NetworkPolicy.
 		log.Warn("serving gRPC without TLS: do not expose this service outside the cluster")
 	}
 	srv := grpc.NewServer(opts...)

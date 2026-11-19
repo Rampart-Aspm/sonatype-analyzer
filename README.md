@@ -117,7 +117,7 @@ What Dependency-Track does **around** the analyzer is the caller's job, and is w
 
 | Command | What it proves |
 |---|---|
-| `go test -race ./...` | 33 tests against a stand-in for Sonatype: batching, both authentication schemes, retries, caching, the mapping, every error code, the configuration, and the contract over a real gRPC connection. |
+| `go test -race ./...` | 34 tests against a stand-in for Sonatype: batching, both authentication schemes, retries, caching, the mapping, every error code, the configuration, the contract over a real gRPC connection, and a request of more than 4 MiB (a whole SBOM in one call). |
 | `scripts/check-chart.sh` | The chart lints, both scopes render a resource the CRDs accept (`testdata/crds` holds Rampart's two CRDs), the token is a mounted file, and seven configurations that cannot work are refused. |
 | `SONATYPE_TOKEN_FILE=<file> go test -tags live -run TestLiveSonatype -v ./...` | The service itself against the real Sonatype, with your token. It spends a few requests of your quota and is never run by CI. |
 | `scripts/check-contract.sh` | The vendored contract is Rampart's. |
@@ -139,8 +139,11 @@ With a Sonatype Guide personal access token:
 - **Terms of use.** The OSS Index terms of service could not be read, so whether it may be used inside a commercial product, and at what volume, is not checked. Each installation uses its own token.
 - **Which package types Sonatype supports** was not enumerated: the default list is Dependency-Track's. `deb` was the only other type tried.
 - **Basic authentication** with a real OSS Index account.
-- **Rampart does not call analyzers yet.** It has no controller for `ClusterExternalAnalyzer` or `ExternalAnalyzer`, nowhere to store them, no call from ingest, and no page in the UI. The resource this
-  chart creates is accepted by the cluster and nothing reads it. Rampart's client dials gRPC without TLS today, so keep this service inside the cluster (`networkPolicy`).
+- **What Rampart does with the resource** (verified in Rampart's own tests, not against this service): its operator reads the resource, the Analyzers tab lists it and can **Test** it (health and metadata, no
+  component sent), and an analysis sends it the whole SBOM in one call on upload, on request and on a schedule. A tenant's `ExternalAnalyzer` can name only a `service`. The resource is **refused with a reason** if it
+  asks for `protocol: http`, `tls.caSecretRef` or `auth.secretRef` (Rampart cannot honour them). Rampart dials plain gRPC unless the resource says `tls.insecure: false`, and then checks this service's certificate against the
+  system roots; this service serves TLS only when `TLS_CERT_FILE` and `TLS_KEY_FILE` are set, so without them keep it inside the cluster (`networkPolicy`). **Not yet run end to end:** this image called by a running Rampart
+  against a cluster. The pieces are each tested (Rampart's client against a gRPC analyzer, this service over real gRPC with a 5 MiB request, the chart's output against Rampart's CRDs), the whole is not.
 
 ## The contract
 
