@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: "Go: format, vet, lint, tests"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./... && go vet -tags live ./...
+      - name: golangci-lint
+        run: |
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+          golangci-lint run ./...
+      - name: "Tests (the race detector; the live test is not run, it needs a Sonatype token)"
+        run: go test -race -count=1 ./...
+
+  chart:
+    name: The chart renders and refuses what cannot work
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.2
+      - run: scripts/check-chart.sh
+
+  image:
+    name: The image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t sonatype-analyzer:ci .
+
+  contract:
+    # The contract is Rampart's. Make this job required once pkg/api/analyzer/v1/analyzer.proto is on Rampart's main branch.
+    name: The vendored contract is Rampart's
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/check-contract.sh

@@ -1,0 +1,72 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/rampart-aspm/analyzers/sonatype-oss-index
+  tag: ""            # empty: the chart's appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Sonatype OSS Index. The token is in a Secret you create; it never goes through values. The analyzer reads it from a file.
+ossIndex:
+  # https only: the token is sent with every request. The default is Sonatype Guide, where OSS Index continues (a Guide personal
+  # access token, "sonatype_pat_...", with bearer). https://ossindex.sonatype.org is the original address, for an account that has not
+  # moved: use it with auth: basic.
+  baseUrl: https://api.guide.sonatype.com
+  reportPath: /api/v3/component-report
+  # auto: a Guide personal access token (sonatype_pat_...) is sent as a Bearer token, any other token with basic authentication, which
+  # needs `username` (the way Dependency-Track decides it). bearer or basic force the scheme.
+  auth: auto
+  username: ""       # the account's user name; required with basic, and with auto when the token is not a sonatype_pat_ one
+  tokenSecret:
+    name: ""         # required: the Secret you created
+    key: token
+  cacheTtl: 6h       # how long an answer about a package is kept; 0 turns the cache off
+  batchSize: 128     # packages per request to Sonatype, at most 128
+  httpTimeout: 30s
+  retries: 2         # tries again after a 429 or a 5xx
+  # The package types that are asked about; a component of another type is skipped and counted (components_unsupported), not looked up.
+  # Empty is the analyzer's list, Dependency-Track's: cargo, cocoapods, composer, conan, conda, cran, gem, golang, maven, npm, nuget,
+  # pypi, rpm, swift. It is not enumerated against Sonatype: set your own to ask about more (or fewer).
+  purlTypes: []
+
+# The resource that tells Rampart this analyzer exists.
+analyzer:
+  enabled: true
+  # cluster: a ClusterExternalAnalyzer, for every tenant. namespace: an ExternalAnalyzer in `namespace`, for the tenant that owns it.
+  scope: cluster
+  name: ""           # empty: the release's full name
+  namespace: ""      # required with scope namespace
+  timeoutSeconds: 60
+
+service:
+  port: 50051
+
+podAnnotations: {}
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+resources:
+  requests: {cpu: 50m, memory: 64Mi}
+  limits: {cpu: 500m, memory: 256Mi}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# The analyzer is called without TLS by Rampart today (docs/34 F29): keep it inside the cluster. With this on, only `ingressFrom` may
+# reach it, and it may reach DNS and HTTPS (Sonatype) and what egressExtra adds.
+networkPolicy:
+  enabled: false
+  ingressFrom: []    # NetworkPolicy peers, for example the namespace Rampart runs in
+  egressExtra: []
+
+# Serve gRPC over TLS (a Secret of type kubernetes.io/tls). Rampart's client does not use TLS yet.
+tls:
+  secretName: ""

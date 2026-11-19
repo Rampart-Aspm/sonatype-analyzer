@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "replicaCount": {"type": "integer", "minimum": 1},
+    "ossIndex": {
+      "type": "object",
+      "properties": {
+        "baseUrl": {"type": "string", "pattern": "^https://"},
+        "reportPath": {"type": "string", "pattern": "^/"},
+        "auth": {"enum": ["auto", "bearer", "basic"]},
+        "purlTypes": {"type": "array", "items": {"type": "string"}},
+        "batchSize": {"type": "integer", "minimum": 1, "maximum": 128},
+        "retries": {"type": "integer", "minimum": 0}
+      }
+    },
+    "analyzer": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "scope": {"enum": ["cluster", "namespace"]},
+        "timeoutSeconds": {"type": "integer", "minimum": 1}
+      }
+    },
+    "service": {"type": "object", "properties": {"port": {"type": "integer", "minimum": 1, "maximum": 65535}}}
+  }
+}

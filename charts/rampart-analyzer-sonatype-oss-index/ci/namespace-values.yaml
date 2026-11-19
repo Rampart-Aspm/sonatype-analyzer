@@ -1,0 +1,17 @@
+# The original OSS Index with basic authentication, one tenant's namespace, a network policy and TLS: what CI renders and checks.
+ossIndex:
+  auth: basic
+  baseUrl: https://ossindex.sonatype.org
+  username: ada@example.com
+  purlTypes: [npm, maven]
+  tokenSecret: {name: sonatype-token}
+analyzer:
+  scope: namespace
+  namespace: acme
+  name: sonatype
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: rampart}}
+tls:
+  secretName: analyzer-tls

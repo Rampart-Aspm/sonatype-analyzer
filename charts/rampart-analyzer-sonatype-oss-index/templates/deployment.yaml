@@ -1,0 +1,96 @@
+{{- $oi := .Values.ossIndex }}
+{{- $secretName := required "ossIndex.tokenSecret.name is required: the Secret that holds the Sonatype API token" $oi.tokenSecret.name }}
+{{- if and (eq $oi.auth "basic") (not $oi.username) }}{{ fail "ossIndex.username is required with ossIndex.auth=basic" }}{{ end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "analyzer.fullname" . }}
+  labels:
+    {{- include "analyzer.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "analyzer.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "analyzer.selector" . | nindent 8 }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      automountServiceAccountToken: false
+      containers:
+        - name: analyzer
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: grpc
+              containerPort: {{ .Values.service.port }}
+          env:
+            - {name: ANALYZER_LISTEN, value: {{ printf ":%d" (int .Values.service.port) | quote }}}
+            - {name: OSSINDEX_BASE_URL, value: {{ $oi.baseUrl | quote }}}
+            - {name: OSSINDEX_REPORT_PATH, value: {{ $oi.reportPath | quote }}}
+            - {name: OSSINDEX_AUTH, value: {{ $oi.auth | quote }}}
+            {{- with $oi.username }}
+            - {name: OSSINDEX_USERNAME, value: {{ . | quote }}}
+            {{- end }}
+            - {name: OSSINDEX_TOKEN_FILE, value: /var/run/secrets/ossindex/token}
+            - {name: OSSINDEX_CACHE_TTL, value: {{ $oi.cacheTtl | quote }}}
+            - {name: OSSINDEX_BATCH_SIZE, value: {{ $oi.batchSize | quote }}}
+            - {name: OSSINDEX_HTTP_TIMEOUT, value: {{ $oi.httpTimeout | quote }}}
+            - {name: OSSINDEX_RETRIES, value: {{ $oi.retries | quote }}}
+            {{- with $oi.purlTypes }}
+            - {name: ANALYZER_PURL_TYPES, value: {{ join "," . | quote }}}
+            {{- end }}
+            {{- if .Values.tls.secretName }}
+            - {name: TLS_CERT_FILE, value: /var/run/secrets/tls/tls.crt}
+            - {name: TLS_KEY_FILE, value: /var/run/secrets/tls/tls.key}
+            {{- end }}
+          readinessProbe:
+            tcpSocket: {port: grpc}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: grpc}
+            initialDelaySeconds: 5
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - {name: token, mountPath: /var/run/secrets/ossindex, readOnly: true}
+            {{- if .Values.tls.secretName }}
+            - {name: tls, mountPath: /var/run/secrets/tls, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: token
+          secret:
+            secretName: {{ $secretName }}
+            items:
+              - {key: {{ $oi.tokenSecret.key }}, path: token}
+        {{- if .Values.tls.secretName }}
+        - name: tls
+          secret:
+            secretName: {{ .Values.tls.secretName }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

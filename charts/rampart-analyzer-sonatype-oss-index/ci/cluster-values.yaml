@@ -1,0 +1,3 @@
+# Sonatype Guide, scheme chosen from the token (auto): what CI renders and checks.
+ossIndex:
+  tokenSecret: {name: sonatype-token}

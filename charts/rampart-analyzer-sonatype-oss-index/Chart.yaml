@@ -1,0 +1,12 @@
+apiVersion: v2
+name: rampart-analyzer-sonatype-oss-index
+description: "A Rampart external analyzer that looks up the components of an SBOM in Sonatype OSS Index, and the ClusterExternalAnalyzer or ExternalAnalyzer that tells Rampart about it."
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.25.0-0"
+keywords: [rampart, aspm, analyzer, sbom, sonatype, oss-index, grpc]
+sources:
+  - https://github.com/Rampart-Aspm/sonatype-analyzer
+annotations:
+  rampart.aspm.dev/needs-crds: "ClusterExternalAnalyzer ExternalAnalyzer"
