@@ -1,7 +1,7 @@
 The Sonatype OSS Index analyzer is installed in {{ .Release.Namespace }} as {{ include "analyzer.fullname" . }}:{{ .Values.service.port }} (gRPC).
 {{- if .Values.analyzer.enabled }}
 
-Rampart was told about it with a {{ if eq .Values.analyzer.scope "cluster" }}ClusterExternalAnalyzer{{ else }}ExternalAnalyzer in {{ .Values.analyzer.namespace }}{{ end }} named {{ .Values.analyzer.name | default (include "analyzer.fullname" .) }}.
+Rampart was told about it with a {{ if eq .Values.analyzer.scope "cluster" }}ClusterExternalAnalyzer{{ else }}ExternalAnalyzer in {{ .Release.Namespace }}{{ end }} named {{ .Values.analyzer.name | default (include "analyzer.fullname" .) }}.
 {{- else }}
 
 No resource was created (analyzer.enabled=false): create a ClusterExternalAnalyzer or ExternalAnalyzer that points at the Service above.

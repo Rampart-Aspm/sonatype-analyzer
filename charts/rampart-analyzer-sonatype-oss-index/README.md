@@ -16,7 +16,7 @@ helm install sonatype oci://ghcr.io/rampart-aspm/charts/rampart-analyzer-sonatyp
 | `ossIndex.baseUrl` | `https://api.guide.sonatype.com` | https only. `https://ossindex.sonatype.org` is the original service. |
 | `ossIndex.auth` | `auto` | `auto` sends a `sonatype_pat_...` token as Bearer and any other token with basic authentication; `bearer` or `basic` force it. Basic needs `ossIndex.username`. |
 | `ossIndex.purlTypes` | `[]` | The package types asked about. Empty is Dependency-Track's list (cargo, cocoapods, composer, conan, conda, cran, gem, golang, maven, npm, nuget, pypi, rpm, swift). |
-| `analyzer.scope` | `cluster` | `cluster` creates a `ClusterExternalAnalyzer`; `namespace` creates an `ExternalAnalyzer` in `analyzer.namespace`. |
+| `analyzer.scope` | `cluster` | `cluster` creates a `ClusterExternalAnalyzer`; `namespace` creates an `ExternalAnalyzer` for one tenant: install the chart in that tenant's namespace, because Rampart lets it name only a Service there. |
 | `analyzer.enabled` | `true` | `false` creates no resource. |
 | `networkPolicy.enabled` | `false` | With it on, `networkPolicy.ingressFrom` (who may call the analyzer) is required. |
 | `tls.secretName` | `""` | Serve gRPC over TLS. Rampart's client does not use TLS yet, so keep the Service inside the cluster. |
