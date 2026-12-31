@@ -81,9 +81,9 @@ kubectl -n tools create secret generic sonatype-token --from-literal=token=<your
 # a ClusterExternalAnalyzer, for every tenant
 helm install sonatype charts/rampart-analyzer-sonatype-oss-index -n tools --set ossIndex.tokenSecret.name=sonatype-token
 
-# an ExternalAnalyzer in one tenant's namespace
-helm install sonatype charts/rampart-analyzer-sonatype-oss-index -n tools --set ossIndex.tokenSecret.name=sonatype-token \
-  --set analyzer.scope=namespace --set analyzer.namespace=acme
+# an ExternalAnalyzer for one tenant: the chart and the token's Secret are in that tenant's namespace
+helm install sonatype charts/rampart-analyzer-sonatype-oss-index -n acme --set ossIndex.tokenSecret.name=sonatype-token \
+  --set analyzer.scope=namespace
 ```
 
 With the original OSS Index: `--set ossIndex.auth=basic --set ossIndex.baseUrl=https://ossindex.sonatype.org --set ossIndex.username=<your user name>`.

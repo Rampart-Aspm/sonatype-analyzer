@@ -7,7 +7,6 @@ ossIndex:
   tokenSecret: {name: sonatype-token}
 analyzer:
   scope: namespace
-  namespace: acme
   name: sonatype
 networkPolicy:
   enabled: true

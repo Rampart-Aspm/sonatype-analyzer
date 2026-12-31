@@ -11,7 +11,7 @@ out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
 helm lint --strict "$chart" -f "$chart/ci/cluster-values.yaml" >/dev/null
 helm lint --strict "$chart" -f "$chart/ci/namespace-values.yaml" >/dev/null
 helm template r "$chart" -n tools -f "$chart/ci/cluster-values.yaml" > "$out/cluster.yaml"
-helm template r "$chart" -n tools -f "$chart/ci/namespace-values.yaml" > "$out/namespace.yaml"
+helm template r "$chart" -n acme -f "$chart/ci/namespace-values.yaml" > "$out/namespace.yaml"
 
 python3 -I - "$out" "$crds" <<'PY'
 import sys, os, yaml
@@ -42,7 +42,7 @@ check(ca['spec'], crd_spec('clusterexternalanalyzer.yaml'), 'ClusterExternalAnal
 check(na['spec'], crd_spec('externalanalyzer.yaml'), 'ExternalAnalyzer.spec')
 for a in (ca, na):
     s = a['spec']
-    assert s['protocol'] == 'grpc' and s['service']['namespace'] == 'tools' and s['service']['port'] == 50051 and s['enabled'] is True
+    assert s['protocol'] == 'grpc' and s['service']['namespace'] == ('tools' if a is not na else 'acme') and s['service']['port'] == 50051 and s['enabled'] is True
     svc = next(d for d in (cluster if a is ca else ns) if d['kind'] == 'Service')
     assert s['service']['name'] == svc['metadata']['name'], 'the resource must name the Service the chart creates'
 dep = next(d for d in cluster if d['kind'] == 'Deployment')
@@ -65,7 +65,7 @@ refuse() { # refuse <why> <args...>: rendering must fail
 }
 refuse "no token Secret"
 refuse "basic without a user name"            --set ossIndex.tokenSecret.name=s --set ossIndex.auth=basic
-refuse "scope namespace without a namespace"  --set ossIndex.tokenSecret.name=s --set analyzer.scope=namespace
+refuse "a tenant's analyzer elsewhere"       -n tools --set ossIndex.tokenSecret.name=s --set analyzer.scope=namespace --set analyzer.namespace=acme
 refuse "an unknown scope"                     --set ossIndex.tokenSecret.name=s --set analyzer.scope=tenant
 refuse "an http base URL"                     --set ossIndex.tokenSecret.name=s --set ossIndex.baseUrl=http://api.guide.sonatype.com
 refuse "a batch over 128"                     --set ossIndex.tokenSecret.name=s --set ossIndex.batchSize=500
